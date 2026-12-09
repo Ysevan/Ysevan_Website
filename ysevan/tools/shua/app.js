@@ -957,7 +957,7 @@
       `<p><strong class="${label === "录音明确必考" ? "q4-required" : ""}">${escapeHtml(label)} · ${escapeHtml(title)}</strong><br>${escapeHtml(note)} <small>${escapeHtml(time)}</small></p>`
     ).join("");
     const sections = docs.map((doc, index) => `<details><summary>${escapeHtml(doc.title)}（${doc.pages.length}页）</summary>${doc.pages.map((page, i) => {
-      const required = index === 0 && [3, 9].includes(i);
+      const required = requiredTopic(index, i);
       return `<details><summary class="${required ? "q4-required" : ""}">第${i+1}页${required ? " · 录音明确必考" : ""}</summary><p class="q4-page">${escapeHtml(page)}</p></details>`;
     }).join("")}</details>`).join("");
     return `<section class="panel q4-reading"><h2>第四季度补充资料</h2><details open><summary>录音划重点</summary>${outline}</details><p>扫描资料文字版，按原页码阅读。疑似识别错字请对照原件。</p>${sections}</section>`;
@@ -1465,11 +1465,73 @@
     return session.index === session.ids.length - 1 && (session.materialPage || 0) >= appendedPages(session);
   }
 
+  function requiredTopic(documentIndex, pageIndex) {
+    if (documentIndex !== 0) return "";
+    if (pageIndex === 3) return "案件信息报送时限";
+    if (pageIndex === 9) return "罪名与立案标准";
+    return "";
+  }
+
+  function materialDirectory(session) {
+    const shortcuts = [];
+    let offset = 0;
+    const groups = window.Q4_READING.docs.map((doc, documentIndex) => {
+      const first = offset + 1;
+      const pages = doc.pages.map((_, pageIndex) => {
+        const position = ++offset;
+        const globalPage = session.ids.length + position;
+        const topic = requiredTopic(documentIndex, pageIndex);
+        if (topic) shortcuts.push(`<button type="button" data-material="${position}"><strong class="q4-required">${topic}</strong><small>总第 ${globalPage} 页 · 本份第 ${pageIndex + 1} 页</small></button>`);
+        return `<button type="button" data-material="${position}" aria-current="${session.materialPage === position}">第 ${pageIndex + 1} 页${topic ? '<small><strong class="q4-required">必考</strong></small>' : ""}</button>`;
+      }).join("");
+      const active = session.materialPage >= first && session.materialPage <= offset;
+      return `<div class="directory-group"><details ${active ? "open" : ""}><summary>${escapeHtml(doc.title)} <small>共 ${doc.pages.length} 页</small></summary><div class="quiz-directory-grid">${pages}</div></details><button class="button secondary" type="button" data-material="${first}" aria-label="从首页阅读${escapeHtml(doc.title)}">读首页</button></div>`;
+    }).join("");
+    return `<h3>录音明确必考</h3><div class="quiz-directory-grid required-jumps">${shortcuts.join("")}</div>
+      <details class="directory-questions"><summary>题目 · 共 ${session.ids.length} 道</summary><div class="quiz-directory-grid">${session.ids.map((_, i) => quizJumpOption(session, i)).join("")}</div></details>
+      <h3>补充材料 · ${window.Q4_READING.docs.length} 份 · ${quarterPages.length} 页</h3>${groups}`;
+  }
+
+  function openReviewPanel(session, reading = false) {
+    if (session.mode === "review" && session.autoPlaying) toggleAutoReview();
+    const combined = !reading && appendedPages(session) > 0;
+    const title = reading ? "补充资料 · 录音重点" : combined ? "看题目录" : "选择题号";
+    const dialog = document.createElement("dialog");
+    dialog.className = "quiz-directory";
+    dialog.setAttribute("aria-label", title);
+    dialog.innerHTML = `<header><strong>${title}</strong><button class="button secondary" type="button" autofocus>返回</button></header>` +
+      (reading ? quarterReading(resolveSessionQuestion(session).bankId) : combined ? materialDirectory(session) :
+        `<div class="quiz-directory-grid">${session.ids.map((_, i) => quizJumpOption(session, i)).join("")}</div>`);
+    document.body.append(dialog);
+    dialog.querySelector("header button").onclick = () => dialog.close();
+    dialog.addEventListener("keydown", (event) => event.stopPropagation());
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      document.getElementById(reading ? "review-reading" : "quiz-jump")?.focus({ preventScroll: true });
+    }, { once: true });
+    dialog.onclick = (event) => {
+      const target = event.target.closest("button[data-index],button[data-material]");
+      if (!target) return;
+      dialog.close();
+      if (target.hasAttribute("data-material")) {
+        session.index = session.ids.length - 1;
+        session.materialPage = Number(target.dataset.material);
+        session.autoNextAt = null;
+        saveState();
+        renderQuiz();
+      } else {
+        jumpToSessionQuestion(Number(target.dataset.index));
+      }
+    };
+    dialog.showModal();
+    if (!combined) dialog.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+  }
+
   function renderMaterial(session) {
     const page = quarterPages[session.materialPage - 1];
     const last = lastReviewPage(session);
     const body = page.body.split("\n").map((line, i) => {
-      const required = page.documentIndex === 0 && (
+      const required = requiredTopic(page.documentIndex, page.pageIndex) && (
         (page.pageIndex === 3 && /时限|工作日|报告|报送|知悉|审核/.test(line)) ||
         (page.pageIndex === 9 && /^\d+[.、]/.test(line)));
       const safe = escapeHtml(line);
@@ -1481,9 +1543,11 @@
       return `<strong class="q4-required">${safe}</strong>`;
     }).join("\n");
     view.innerHTML = `<div class="quiz-layout"><div class="quiz-top"><button class="button ghost" data-action="exitQuiz">退出看题</button><div class="quiz-progress"><span style="width:${100*(session.ids.length+session.materialPage)/(session.ids.length+quarterPages.length)}%"></span></div><span>${session.ids.length+session.materialPage} / ${session.ids.length+quarterPages.length}</span></div>
+      <div class="quiz-jump-bar"><button type="button" class="button secondary quiz-picker" id="quiz-jump" aria-haspopup="dialog">看题目录 · 材料第 ${page.pageIndex+1} 页 ▾</button></div>
       <section class="panel q4-reading"><small>补充资料 ${page.documentIndex+1} / ${window.Q4_READING.docs.length} · 本份第 ${page.pageIndex+1} / ${page.length} 页</small><h2>${escapeHtml(page.title)}</h2><p class="q4-page">${body}</p>
       <div class="review-controls"><label for="review-speed">自动翻页</label><select id="review-speed">${[5,10,15,30].map(s=>`<option value="${s}" ${s===session.autoIntervalSeconds?"selected":""}>${s}秒</option>`).join("")}</select>${last?"":`<button class="button secondary" data-action="toggleAutoReview">${session.autoPlaying?"暂停":"继续"}</button>`}</div>
       <div class="question-footer"><button class="button ghost" data-action="previous">上一页</button><button class="button primary" data-action="${last?"finishReview":"next"}">${last?"完成看题":"下一页"}</button></div></section><p id="quiz-timer"></p></div>`;
+    document.getElementById("quiz-jump").onclick = () => openReviewPanel(session);
     document.getElementById("review-speed").addEventListener("change",changeReviewSpeed);
     stopQuizTimers();
     scheduleAutoAdvance();
@@ -1509,7 +1573,7 @@
     const modeSwitchable = answerModeSwitchable(session);
     // 快刷判分后，反馈块标题行右侧多给一颗「下一题」，文案与底部那颗保持一致。
     const fastNextLabel = fastMode && graded ? (session.mode === "brush" ? "继续下一题" : session.index === session.ids.length - 1 ? "完成练习" : "下一题") : "";
-    const progress = (session.index + 1) / session.ids.length * 100;
+    const progress = (session.index + 1) / (session.ids.length + appendedPages(session)) * 100;
     const questionNumber = question.number || session.index + 1;
     const status = sessionQuestionStatus(session, session.index);
     const previousPreview = renderSwipePreview(session, session.index - 1, "previous");
@@ -1527,7 +1591,7 @@
         <div class="quiz-jump-bar">
           <label for="quiz-jump-number">按题号跳转</label>
           <div class="quiz-jump-input"><input id="quiz-jump-number" type="number" min="1" inputmode="numeric" placeholder="输入题号" aria-label="输入题号"><button class="button secondary" data-action="jumpByNumber" type="button">跳转</button></div>
-          <button type="button" class="button secondary quiz-picker" id="quiz-jump" aria-haspopup="dialog">题号${questionNumber} · ${status.label} ▾</button>
+          <button type="button" class="button secondary quiz-picker" id="quiz-jump" aria-haspopup="dialog">${appendedPages(session) ? "看题目录 · " : ""}题号${questionNumber} · ${status.label} ▾</button>
           ${reviewMode && resolved.bankId === "builtin-warning-education-2026q4" ? '<button type="button" class="button secondary" id="review-reading">补充资料 · 录音重点</button>' : ""}
           <span class="study-status ${status.className}">${status.icon} ${status.label}</span>
         </div>
@@ -1571,33 +1635,10 @@
       </div>`;
     icons();
     document.getElementById("review-speed")?.addEventListener("change", changeReviewSpeed);
-    function openReviewPanel(reading) {
-      if (reviewMode && session.autoPlaying) toggleAutoReview();
-      const dialog = document.createElement("dialog");
-      dialog.className = "quiz-directory";
-      dialog.setAttribute("aria-label", reading ? "第四季度补充资料" : "按题号跳转");
-      dialog.innerHTML = `<header><strong>${reading ? "补充资料 · 录音重点" : "选择题号"}</strong><button class="button secondary" type="button" autofocus>返回第${questionNumber}题</button></header>` +
-        (reading ? quarterReading(resolved.bankId) : `<div class="quiz-directory-grid">${session.ids.map((_, index) => quizJumpOption(session, index)).join("")}</div>`);
-      document.body.append(dialog);
-      dialog.querySelector("header button").onclick = () => dialog.close();
-      dialog.addEventListener("keydown", (event) => event.stopPropagation());
-      dialog.addEventListener("close", () => {
-        dialog.remove();
-        document.getElementById(reading ? "review-reading" : "quiz-jump")?.focus();
-      }, { once: true });
-      dialog.onclick = (event) => {
-        const target = event.target.closest("button[data-index]");
-        if (!target) return;
-        dialog.close();
-        jumpToSessionQuestion(Number(target.dataset.index));
-      };
-      dialog.showModal();
-      dialog.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
-    }
-    document.getElementById("quiz-jump").onclick = () => openReviewPanel(false);
+    document.getElementById("quiz-jump").onclick = () => openReviewPanel(session);
     const readingButton = document.getElementById("review-reading");
     if (readingButton) {
-      readingButton.onclick = () => openReviewPanel(true);
+      readingButton.onclick = () => openReviewPanel(session, true);
       if (session.index === session.ids.length - 1) {
         const finish = view.querySelector('[data-action="finishReview"]');
         const readNext = readingButton.cloneNode(true);
@@ -1870,13 +1911,14 @@
     const status = sessionQuestionStatus(session, index);
     const number = resolved.question.number || index + 1;
     const source = session.scope === "mixed" ? `${resolved.bankName} · ` : "";
-    return `<button type="button" data-index="${index}" aria-current="${index === session.index}">${escapeHtml(source)}第${number}题<small>${status.icon} ${status.label}</small></button>`;
+    return `<button type="button" data-index="${index}" aria-current="${!session.materialPage && index === session.index}">${escapeHtml(source)}第${number}题<small>${status.icon} ${status.label}</small></button>`;
   }
 
   function jumpToSessionQuestion(index) {
     const session = state.activeSession;
     if (!session || !Number.isInteger(index) || index < 0 || index >= session.ids.length) return;
     session.index = index;
+    session.materialPage = 0;
     if (session.mode === "review") session.autoNextAt = null;
     saveState();
     renderQuiz();

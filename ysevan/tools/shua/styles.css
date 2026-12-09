@@ -1191,3 +1191,11 @@ html.fx-ready .main-content { overflow-x: clip; }
 .quiz-directory-grid button { padding: .65rem .4rem; border: 1px solid var(--sep); border-radius: .7rem; background: var(--glass-strong); color: var(--label); font: inherit; cursor: pointer; }
 .quiz-directory-grid small { display: block; color: var(--label2); }
 .quiz-directory-grid button[aria-current="true"], .quiz-directory-grid button:hover { background: var(--accent-soft); color: var(--accent-text); }
+
+.quiz-directory h3 { margin: 1.1rem 0 .65rem; font-size: 1rem; }
+.required-jumps { grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); }
+.directory-group { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .5rem; padding: .55rem 0; border-top: 1px solid var(--sep); }
+.directory-group summary, .directory-questions summary { padding: .55rem .2rem; cursor: pointer; font-weight: 600; }
+.directory-group summary small { color: var(--label2); white-space: nowrap; }
+.directory-questions { margin-top: 1rem; }
+.directory-group details[open] .quiz-directory-grid, .directory-questions[open] .quiz-directory-grid { margin: .4rem 0; }
