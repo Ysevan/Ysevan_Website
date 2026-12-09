@@ -549,6 +549,7 @@
     const saved = source?.review || {};
     return {
       index: Math.max(0, Number(saved.index) || 0),
+      materialPage: Number(saved.materialPage) || 0,
       signature: String(saved.signature || ""),
       lastAt: saved.lastAt || null,
     };
@@ -562,6 +563,7 @@
     state.review = {
       index: Math.min(Math.max(0, Number(session.index) || 0), session.ids.length - 1),
       signature: sessionSignature(session.ids),
+      materialPage: session.materialPage || 0,
       lastAt: new Date().toISOString(),
     };
   }
@@ -1411,11 +1413,12 @@
     const resumed = sameBatch && saved.index > 0 && saved.index < ids.length;
     state.activeSession = {
       ids, mode: "review", title, durationMinutes: null, index: resumed ? saved.index : 0, answers: {}, graded: {},
+      materialPage: resumed ? saved.materialPage : 0,
       autoPlaying: ids.length > 1, autoIntervalSeconds: Math.min(60, Math.max(5, Number(intervalSeconds) || 15)),
       autoNextAt: null, startedAt: Date.now(), completedAt: null, ...extras,
     };
     saveState();
-    if (resumed) showToast(`接着上次看到的第${saved.index + 1}题继续`);
+    if (resumed) showToast(saved.materialPage ? `继续阅读资料第${saved.materialPage}页` : `接着上次看到的第${saved.index + 1}题继续`);
     else if (saved.signature && !sameBatch) showToast("题目范围和上次不一样，自动看题从第1题开始");
     navigate("quiz");
   }
@@ -1449,9 +1452,50 @@
     navigate("quiz");
   }
 
+  const quarterPages = (window.Q4_READING?.docs || []).flatMap((doc, documentIndex) =>
+    doc.pages.map((body, pageIndex) => ({ title: doc.title, body, documentIndex, pageIndex, length: doc.pages.length })));
+
+  function appendedPages(session) {
+    return session.mode === "review" && currentBank.id === "builtin-warning-education-2026q4" &&
+      session.scope !== "mixed" && session.ids.length === questions.length &&
+      session.ids[0] === questions[0]?.id && session.ids.at(-1) === questions.at(-1)?.id ? quarterPages.length : 0;
+  }
+
+  function lastReviewPage(session) {
+    return session.index === session.ids.length - 1 && (session.materialPage || 0) >= appendedPages(session);
+  }
+
+  function renderMaterial(session) {
+    const page = quarterPages[session.materialPage - 1];
+    const last = lastReviewPage(session);
+    const body = page.body.split("\n").map((line, i) => {
+      const required = page.documentIndex === 0 && (
+        (page.pageIndex === 3 && /时限|工作日|报告|报送|知悉|审核/.test(line)) ||
+        (page.pageIndex === 9 && /^\d+[.、]/.test(line)));
+      const safe = escapeHtml(line);
+      if (!required) return safe;
+      if (page.pageIndex === 9) {
+        const cut = safe.indexOf("。");
+        if (cut >= 0) return `<strong class="q4-required">${safe.slice(0,cut+1)}</strong>${safe.slice(cut+1)}`;
+      }
+      return `<strong class="q4-required">${safe}</strong>`;
+    }).join("\n");
+    view.innerHTML = `<div class="quiz-layout"><div class="quiz-top"><button class="button ghost" data-action="exitQuiz">退出看题</button><div class="quiz-progress"><span style="width:${100*(session.ids.length+session.materialPage)/(session.ids.length+quarterPages.length)}%"></span></div><span>${session.ids.length+session.materialPage} / ${session.ids.length+quarterPages.length}</span></div>
+      <section class="panel q4-reading"><small>补充资料 ${page.documentIndex+1} / ${window.Q4_READING.docs.length} · 本份第 ${page.pageIndex+1} / ${page.length} 页</small><h2>${escapeHtml(page.title)}</h2><p class="q4-page">${body}</p>
+      <div class="review-controls"><label for="review-speed">自动翻页</label><select id="review-speed">${[5,10,15,30].map(s=>`<option value="${s}" ${s===session.autoIntervalSeconds?"selected":""}>${s}秒</option>`).join("")}</select>${last?"":`<button class="button secondary" data-action="toggleAutoReview">${session.autoPlaying?"暂停":"继续"}</button>`}</div>
+      <div class="question-footer"><button class="button ghost" data-action="previous">上一页</button><button class="button primary" data-action="${last?"finishReview":"next"}">${last?"完成看题":"下一页"}</button></div></section><p id="quiz-timer"></p></div>`;
+    document.getElementById("review-speed").addEventListener("change",changeReviewSpeed);
+    stopQuizTimers();
+    scheduleAutoAdvance();
+    updateTimer();
+    timerHandle = setInterval(updateTimer,1000);
+    window.scrollTo(0,0);
+  }
+
   function renderQuiz() {
     const session = state.activeSession;
     if (!session || !session.ids?.length) return navigate("home");
+    if (session.materialPage > 0 && session.materialPage <= appendedPages(session)) return renderMaterial(session);
     const resolved = resolveSessionQuestion(session);
     if (!resolved) return navigate("home");
     const { question, sessionKey } = resolved;
@@ -1477,7 +1521,7 @@
         <div class="quiz-top">
           <button class="icon-button" data-action="exitQuiz" type="button" aria-label="退出练习" title="退出练习"><i data-lucide="x"></i></button>
           <div class="quiz-progress" aria-label="答题进度"><span style="width:${progress}%"></span></div>
-          <span class="quiz-count">${session.index + 1} / ${session.ids.length}</span>
+          <span class="quiz-count">${session.index + 1} / ${session.ids.length + appendedPages(session)}</span>
           <div class="fx-slot fx-slot-deck" data-fx-slot="deck" aria-hidden="true"></div>
         </div>
         <div class="quiz-jump-bar">
@@ -1515,7 +1559,7 @@
           <div class="question-footer">
             <button class="button ghost" data-action="previous" type="button" ${session.index === 0 ? "disabled" : ""}><i data-lucide="chevron-left"></i>上一题</button>
             <div>
-              ${reviewMode ? `<button class="button primary" data-action="${session.index === session.ids.length - 1 ? "finishReview" : "next"}" type="button">${session.index === session.ids.length - 1 ? "完成看题" : "下一题"}<i data-lucide="chevron-right"></i></button>` : ""}
+              ${reviewMode ? `<button class="button primary" data-action="${lastReviewPage(session) ? "finishReview" : "next"}" type="button">${lastReviewPage(session) ? "完成看题" : session.index === session.ids.length - 1 ? "下一页 · 补充资料" : "下一题"}<i data-lucide="chevron-right"></i></button>` : ""}
               ${!reviewMode && immediateFeedback && !graded ? '<button class="button primary" data-action="submitAnswer" type="button">提交答案</button>' : ""}
               ${!reviewMode && immediateFeedback && graded ? `<button class="button primary" data-action="next" type="button">${session.mode === "brush" ? "继续下一题" : session.index === session.ids.length - 1 ? "完成练习" : "下一题"}<i data-lucide="chevron-right"></i></button>` : ""}
               ${session.mode === "exam" ? `<button class="button primary" data-action="next" type="button">${session.index === session.ids.length - 1 ? "交卷" : "下一题"}<i data-lucide="chevron-right"></i></button>` : ""}
@@ -1897,7 +1941,7 @@
     autoAdvanceHandle = null;
     const session = state.activeSession;
     if (!session || session.mode !== "review" || !session.autoPlaying) return;
-    if (session.index >= session.ids.length - 1) {
+    if (lastReviewPage(session)) {
       session.autoPlaying = false;
       session.autoNextAt = null;
       return;
@@ -1911,25 +1955,26 @@
   function advanceReview(automatic = false) {
     const session = state.activeSession;
     if (!session || session.mode !== "review") return;
-    if (session.index >= session.ids.length - 1) {
+    if (lastReviewPage(session)) {
       session.autoPlaying = false;
       session.autoNextAt = null;
       saveState();
       if (automatic) showToast("已自动看到最后一题");
       return renderQuiz();
     }
-    session.index += 1;
+    if (session.index === session.ids.length - 1) session.materialPage = (session.materialPage || 0) + 1;
+    else session.index += 1;
     session.autoNextAt = null;
-    if (session.index >= session.ids.length - 1) session.autoPlaying = false;
+    if (lastReviewPage(session)) session.autoPlaying = false;
     saveState();
     renderQuiz();
-    if (automatic && session.index >= session.ids.length - 1) showToast("已自动看到最后一题");
+    if (automatic && lastReviewPage(session)) showToast("已自动看到最后一页");
   }
 
   function toggleAutoReview() {
     const session = state.activeSession;
     if (!session || session.mode !== "review") return;
-    if (!session.autoPlaying && session.index >= session.ids.length - 1) session.index = 0;
+    if (!session.autoPlaying && lastReviewPage(session)) { session.index = 0; session.materialPage = 0; }
     session.autoPlaying = !session.autoPlaying;
     session.autoNextAt = null;
     saveState();
@@ -1951,7 +1996,7 @@
     // 会话清掉之后 rememberReviewPosition() 就读不到题号了，所以先抄一次位置再清。
     rememberReviewPosition();
     // 看到最后一题才结束，等于看完一轮：下次从第 1 题开始，与连续刷题刷完一轮绕回第 1 题一致。
-    if (state.review.index >= state.activeSession.ids.length - 1) state.review = { ...state.review, index: 0 };
+    if (lastReviewPage(state.activeSession)) state.review = { ...state.review, index: 0, materialPage: 0 };
     state.activeSession = null;
     saveState();
     showToast("自动看题已结束");
@@ -1963,9 +2008,9 @@
     const session = state.activeSession;
     if (!element || !session) return;
     if (session.mode === "review") {
-      if (session.index >= session.ids.length - 1) element.textContent = "已到最后一题，可返回查看或完成看题";
+      if (lastReviewPage(session)) element.textContent = "已到最后一页，可返回查看或完成看题";
       else if (!session.autoPlaying) element.textContent = "自动翻页已暂停";
-      else element.textContent = `自动翻页 · ${Math.max(1, Math.ceil((session.autoNextAt - Date.now()) / 1000))}秒后显示下一题`;
+      else element.textContent = `自动翻页 · ${Math.max(1, Math.ceil((session.autoNextAt - Date.now()) / 1000))}秒后显示下一页`;
       return;
     }
     const elapsed = (Date.now() - session.startedAt) / 1000;
@@ -2076,6 +2121,12 @@
   }
 
   function previousQuestion() {
+    if (state.activeSession?.materialPage > 0) {
+      state.activeSession.materialPage -= 1;
+      state.activeSession.autoNextAt = null;
+      saveState();
+      return renderQuiz();
+    }
     if (!state.activeSession || state.activeSession.index === 0) return;
     state.activeSession.index -= 1;
     if (state.activeSession.mode === "review") state.activeSession.autoNextAt = null;
