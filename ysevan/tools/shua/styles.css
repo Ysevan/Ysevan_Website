@@ -1178,3 +1178,16 @@ html.fx-ready .main-content { overflow-x: clip; }
 .q4-reading p { margin: .65rem 0; }
 .q4-required { color: #b4232c; font-weight: 700; }
 .q4-page { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; }
+.quiz-picker { flex: 1; }
+.quiz-directory {
+  box-sizing: border-box; width: min(46rem, 94vw); max-height: 82vh;
+  padding: 0 1rem 1rem; overflow: auto; border: 1px solid var(--sep);
+  border-radius: 1.25rem; background: var(--bg); color: var(--label);
+  box-shadow: var(--shadow-lifted);
+}
+.quiz-directory::backdrop { background: rgb(18 20 35 / 32%); }
+.quiz-directory header { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 1rem 0; display: flex; justify-content: space-between; align-items: center; }
+.quiz-directory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: .45rem; }
+.quiz-directory-grid button { padding: .65rem .4rem; border: 1px solid var(--sep); border-radius: .7rem; background: var(--glass-strong); color: var(--label); font: inherit; cursor: pointer; }
+.quiz-directory-grid small { display: block; color: var(--label2); }
+.quiz-directory-grid button[aria-current="true"], .quiz-directory-grid button:hover { background: var(--accent-soft); color: var(--accent-text); }

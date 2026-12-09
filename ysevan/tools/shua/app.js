@@ -948,8 +948,8 @@
   // 放在末尾是为了不改变 .mode-button:first-child。怎么动见下面「首页入口行的按压反馈」。
   const MODE_GLOW = '<span class="mode-glow" aria-hidden="true"></span>';
 
-  function quarterReading() {
-    if (currentBank.id !== "builtin-warning-education-2026q4" || !window.Q4_READING) return "";
+  function quarterReading(bankId = currentBank.id) {
+    if (bankId !== "builtin-warning-education-2026q4" || !window.Q4_READING) return "";
     const { topics, docs } = window.Q4_READING;
     const outline = topics.map(([label, time, title, note]) =>
       `<p><strong class="${label === "录音明确必考" ? "q4-required" : ""}">${escapeHtml(label)} · ${escapeHtml(title)}</strong><br>${escapeHtml(note)} <small>${escapeHtml(time)}</small></p>`
@@ -1481,11 +1481,10 @@
           <div class="fx-slot fx-slot-deck" data-fx-slot="deck" aria-hidden="true"></div>
         </div>
         <div class="quiz-jump-bar">
-          <label for="quiz-jump">按题号跳转</label>
+          <label for="quiz-jump-number">按题号跳转</label>
           <div class="quiz-jump-input"><input id="quiz-jump-number" type="number" min="1" inputmode="numeric" placeholder="输入题号" aria-label="输入题号"><button class="button secondary" data-action="jumpByNumber" type="button">跳转</button></div>
-          <select id="quiz-jump" aria-label="按题号跳转">
-            ${session.ids.map((_, index) => quizJumpOption(session, index)).join("")}
-          </select>
+          <button type="button" class="button secondary quiz-picker" id="quiz-jump" aria-haspopup="dialog">题号${questionNumber} · ${status.label} ▾</button>
+          ${reviewMode && resolved.bankId === "builtin-warning-education-2026q4" ? '<button type="button" class="button secondary" id="review-reading">补充资料 · 录音重点</button>' : ""}
           <span class="study-status ${status.className}">${status.icon} ${status.label}</span>
         </div>
         <section class="question-surface ${question.type === "多选题" ? "multiple" : ""}">
@@ -1528,7 +1527,42 @@
       </div>`;
     icons();
     document.getElementById("review-speed")?.addEventListener("change", changeReviewSpeed);
-    document.getElementById("quiz-jump")?.addEventListener("change", jumpToSessionQuestion);
+    function openReviewPanel(reading) {
+      if (reviewMode && session.autoPlaying) toggleAutoReview();
+      const dialog = document.createElement("dialog");
+      dialog.className = "quiz-directory";
+      dialog.setAttribute("aria-label", reading ? "第四季度补充资料" : "按题号跳转");
+      dialog.innerHTML = `<header><strong>${reading ? "补充资料 · 录音重点" : "选择题号"}</strong><button class="button secondary" type="button" autofocus>返回第${questionNumber}题</button></header>` +
+        (reading ? quarterReading(resolved.bankId) : `<div class="quiz-directory-grid">${session.ids.map((_, index) => quizJumpOption(session, index)).join("")}</div>`);
+      document.body.append(dialog);
+      dialog.querySelector("header button").onclick = () => dialog.close();
+      dialog.addEventListener("keydown", (event) => event.stopPropagation());
+      dialog.addEventListener("close", () => {
+        dialog.remove();
+        document.getElementById(reading ? "review-reading" : "quiz-jump")?.focus();
+      }, { once: true });
+      dialog.onclick = (event) => {
+        const target = event.target.closest("button[data-index]");
+        if (!target) return;
+        dialog.close();
+        jumpToSessionQuestion(Number(target.dataset.index));
+      };
+      dialog.showModal();
+      dialog.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+    }
+    document.getElementById("quiz-jump").onclick = () => openReviewPanel(false);
+    const readingButton = document.getElementById("review-reading");
+    if (readingButton) {
+      readingButton.onclick = () => openReviewPanel(true);
+      if (session.index === session.ids.length - 1) {
+        const finish = view.querySelector('[data-action="finishReview"]');
+        const readNext = readingButton.cloneNode(true);
+        readNext.removeAttribute("id");
+        readNext.textContent = "接着看补充资料";
+        readNext.onclick = readingButton.onclick;
+        finish?.before(readNext);
+      }
+    }
     // 输入法组字时的回车是选词，不是「跳转」。
     document.getElementById("quiz-jump-number")?.addEventListener("keydown", (event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); jumpToQuestionNumber(); } });
     enableQuizSwipe();
@@ -1792,12 +1826,11 @@
     const status = sessionQuestionStatus(session, index);
     const number = resolved.question.number || index + 1;
     const source = session.scope === "mixed" ? `${resolved.bankName} · ` : "";
-    return `<option value="${index}" ${index === session.index ? "selected" : ""}>${status.icon} ${source}题号${number} · ${status.label}</option>`;
+    return `<button type="button" data-index="${index}" aria-current="${index === session.index}">${escapeHtml(source)}第${number}题<small>${status.icon} ${status.label}</small></button>`;
   }
 
-  function jumpToSessionQuestion(event) {
+  function jumpToSessionQuestion(index) {
     const session = state.activeSession;
-    const index = Number(event.target.value);
     if (!session || !Number.isInteger(index) || index < 0 || index >= session.ids.length) return;
     session.index = index;
     if (session.mode === "review") session.autoNextAt = null;
