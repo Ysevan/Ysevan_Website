@@ -476,6 +476,19 @@
     return resumableStudies()[0] || null;
   }
 
+  function materialPageLabel(page) {
+    return `本份第 ${page.pageIndex + 1} / ${page.length} 页`;
+  }
+
+  function homeStudyProgress(item) {
+    const { bank, session, context, index } = item;
+    const page = session.materialPage && appendedPages(session, bank.id, context.questions)
+      ? quarterPages[session.materialPage - 1] : null;
+    return page
+      ? { title: page.title, position: materialPageLabel(page) }
+      : { title: bank.name, position: `第${index + 1}/${session.ids.length}题` };
+  }
+
   function resumeStudy(bankId) {
     const saved = resumableStudies().find((item) => item.bank.id === bankId) || latestResumableStudy();
     if (!saved) return showToast("暂时没有可继续的学习进度");
@@ -976,11 +989,12 @@
     // 所以超过 2 条时标题带上总数，提示下面还有。
     const hasResumeCard = resumeChoices.length > 1;
     const resumeCard = hasResumeCard ? `<div class="resume-card"><div class="metric-head"><span>${resumeChoices.length > 2 ? `最近学习 · 共${resumeChoices.length}个` : "最近学习"}</span><i data-lucide="history"></i></div><div class="resume-list">${resumeChoices.map((item) => {
-      const progress = `第${item.index + 1}/${item.session.ids.length}题`;
-      const label = `继续${item.bank.name}：${item.session.title || "练习"} · ${progress}`;
-      return `<button class="resume-item" data-action="resumeBank" data-bank-id="${escapeHtml(item.bank.id)}" type="button" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"><strong>${escapeHtml(item.bank.name)}</strong><span>${progress}</span></button>`;
+      const { title, position } = homeStudyProgress(item);
+      const label = `继续${title}：${item.session.title || "练习"} · ${position}`;
+      return `<button class="resume-item" data-action="resumeBank" data-bank-id="${escapeHtml(item.bank.id)}" type="button" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(position)}</span></button>`;
     }).join("")}</div></div>` : "";
-    const resumeDescription = resume ? `上次：${resumableStudy.session.title || "练习"} · 第${resumableStudy.index + 1}/${resumableStudy.session.ids.length}题 · ${resumableStudy.bank.name}` : "每次选择、作答和翻页都会自动保存";
+    const progress = resume && homeStudyProgress(resumableStudy);
+    const resumeDescription = resume ? `上次：${resumableStudy.session.title || "练习"} · ${progress.title} · ${progress.position}` : "每次选择、作答和翻页都会自动保存";
     const brushIndex = Math.min(Math.max(0, Number(state.brush.index) || 0), questions.length - 1);
     const brushActive = state.activeSession?.mode === "brush";
     // 自动看题那一行也用右侧那个胶囊写清楚「点进去会从第几题开始」：首页不新增元素。
@@ -988,7 +1002,8 @@
     // 专项练习里挑子集的那种自动看题签名不同，这里就不显示，免得数字对不上。
     const reviewSaved = reviewProgress();
     const reviewResumeIndex = reviewSaved.signature && reviewSaved.signature === sessionSignature(questions.map((question) => question.id)) ? Math.min(reviewSaved.index, Math.max(0, questions.length - 1)) : 0;
-    const reviewBadge = reviewResumeIndex > 0 ? `${reviewResumeIndex + 1} / ${questions.length}` : "";
+    const reviewPage = reviewResumeIndex > 0 && currentBank.id === "builtin-warning-education-2026q4" && quarterPages[reviewSaved.materialPage - 1];
+    const reviewBadge = reviewPage ? materialPageLabel(reviewPage) : reviewResumeIndex > 0 ? `${reviewResumeIndex + 1} / ${questions.length}` : "";
     // 左列是按题型刷，右列是按标记刷；两列都用同一种分组列表行，窄屏自动叠成一列。
     const typeRows = [
       modeButton("list-checks", "单选题练习", `从${questions.filter((question) => question.type === "单选题").length}道单选题中随机抽取`, "quickType", "单选题", "green"),
@@ -1032,7 +1047,7 @@
       <div class="quick-start">
         <section class="mode-grid list-panel">
           ${modeButton("book-open-check", brushActive || state.brush.completed ? "继续连续刷题" : "开始连续刷题", "按题库顺序练习，自动保存每一步", "startBrush", "", "accent", `${brushIndex + 1} / ${questions.length}`)}
-          ${modeButton("book-open", reviewBadge ? "继续自动看题" : "自动看题", "显示答案和解析 · 默认每15秒翻页", "startAutoReview", "", "orange", reviewBadge)}
+          ${modeButton("book-open", reviewBadge ? "继续自动看题" : "自动看题", reviewPage ? escapeHtml(reviewPage.title) : "显示答案和解析 · 默认每15秒翻页", "startAutoReview", "", "orange", reviewBadge)}
           ${MODE_GLOW}
         </section>
         <div class="two-column">
@@ -1455,10 +1470,10 @@
   const quarterPages = (window.Q4_READING?.docs || []).flatMap((doc, documentIndex) =>
     doc.pages.map((body, pageIndex) => ({ title: doc.title, body, documentIndex, pageIndex, length: doc.pages.length })));
 
-  function appendedPages(session) {
-    return session.mode === "review" && currentBank.id === "builtin-warning-education-2026q4" &&
-      session.scope !== "mixed" && session.ids.length === questions.length &&
-      session.ids[0] === questions[0]?.id && session.ids.at(-1) === questions.at(-1)?.id ? quarterPages.length : 0;
+  function appendedPages(session, bankId = currentBank.id, bankQuestions = questions) {
+    return session.mode === "review" && bankId === "builtin-warning-education-2026q4" &&
+      session.scope !== "mixed" && session.ids.length === bankQuestions.length &&
+      session.ids[0] === bankQuestions[0]?.id && session.ids.at(-1) === bankQuestions.at(-1)?.id ? quarterPages.length : 0;
   }
 
   function lastReviewPage(session) {
