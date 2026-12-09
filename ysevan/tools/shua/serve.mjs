@@ -29,6 +29,7 @@ const publicFiles = new Set([
   "counterfeit-currency-2023-questions.js",
   "foreign-exchange-2026-questions.js",
   "warning-education-sanming-questions.js",
+  "warning-education-2026q4.js",
   "fx-level-one-questions.js",
   "manifest.webmanifest",
   "sw.js",

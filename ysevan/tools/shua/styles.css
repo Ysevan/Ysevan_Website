@@ -700,6 +700,41 @@ textarea { padding: calc(12 * var(--u)); line-height: 1.6; resize: vertical; }
 .empty-state svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); margin-bottom: calc(9 * var(--u)); stroke: currentColor; }
 .bank-switcher { margin-bottom: calc(16 * var(--u)); display: flex; align-items: end; justify-content: space-between; gap: calc(18 * var(--u)); }
 .bank-switch-field { flex: 1; max-width: calc(540 * var(--u)); }
+.bank-switch-field { min-width: 0; }
+#bank-switch {
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--sep);
+  border-radius: .85rem;
+  background: var(--glass-strong);
+  color: var(--label);
+  font: inherit;
+  padding: .65rem .85rem;
+}
+#bank-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@supports (appearance: base-select) {
+  #bank-switch, #bank-switch::picker(select) { appearance: base-select; }
+  #bank-switch::picker(select) {
+    margin-block: .35rem;
+    padding: .35rem;
+    border: 1px solid var(--sep);
+    border-radius: 1rem;
+    background: var(--bg);
+    color: var(--label);
+    box-shadow: var(--shadow-lifted);
+    max-height: min(55dvh, 27rem);
+    overflow-y: auto;
+  }
+  #bank-switch option {
+    border-radius: .65rem;
+    padding: .65rem .75rem;
+    white-space: normal;
+  }
+  #bank-switch option:checked { background: var(--accent-soft); color: var(--accent-text); }
+  #bank-switch option:hover, #bank-switch option:focus-visible { background: var(--fill); }
+  #bank-switch option::checkmark, #bank-switch::picker-icon { color: var(--accent-text); }
+}
 .bank-switch-actions { display: flex; gap: calc(9 * var(--u)); flex-wrap: wrap; }
 .bank-toolbar { display: grid; grid-template-columns: minmax(calc(240 * var(--u)), 1fr) calc(140 * var(--u)) calc(140 * var(--u)); gap: calc(10 * var(--u)); margin-bottom: calc(14 * var(--u)); }
 .bank-actions { grid-column: 1 / -1; display: flex; gap: calc(9 * var(--u)); flex-wrap: wrap; }
@@ -1135,3 +1170,11 @@ html.fx-ready .main-content { overflow-x: clip; }
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
   .swipe-content { animation: none !important; }
 }
+
+.q4-reading { padding: 1.25rem; margin-block: 1rem; }
+.q4-reading details { padding: .65rem 0; }
+.q4-reading details details { margin-inline-start: 1rem; }
+.q4-reading summary { cursor: pointer; }
+.q4-reading p { margin: .65rem 0; }
+.q4-required { color: #b4232c; font-weight: 700; }
+.q4-page { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; }

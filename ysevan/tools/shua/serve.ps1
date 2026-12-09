@@ -47,6 +47,7 @@ $publicFiles = @{
     'counterfeit-currency-2023-questions.js' = $true
     'foreign-exchange-2026-questions.js' = $true
     'warning-education-sanming-questions.js' = $true
+    'warning-education-2026q4.js' = $true
     'fx-level-one-questions.js' = $true
     'manifest.webmanifest' = $true
     'sw.js' = $true

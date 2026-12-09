@@ -1,4 +1,4 @@
-FROM nginx:1.30.4-alpine@sha256:02b1b2a0445514891a14aa371845f6085d5d9d10d385b30d6aad606a50a29a05
+FROM nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 
@@ -23,7 +23,7 @@ COPY --chown=nginx:nginx counterfeit-currency-2023-questions.js manifest.webmani
 # 容器里 404，而 sw.js 用 cache.addAll() 预缓存——任一文件 404 整个 Service Worker
 # 安装失败，离线全废。本机 serve.mjs 直接读目录不受影响，所以两周没人发现。
 # 新增题库必须同时进 index.html、sw.js、这里三处；scripts/release-check.mjs 会拦。
-COPY --chown=nginx:nginx foreign-exchange-2026-questions.js warning-education-sanming-questions.js fx-level-one-questions.js ./
+COPY --chown=nginx:nginx foreign-exchange-2026-questions.js warning-education-sanming-questions.js warning-education-2026q4.js fx-level-one-questions.js ./
 # effects-3d.bundle.js 是 3D 按需加载的那一个文件：不在 index.html 里、不进预缓存，但容器里必须有。
 # 3.11.1 起 effects-3d.js 与 vendor/ 下的 three、gsap 子集只是构建输入，不再复制进容器。
 COPY --chown=nginx:nginx effects.js effects-3d.bundle.js ./

@@ -109,11 +109,19 @@
     },
     {
       id: WARNING_EDUCATION_SANMING_BANK_ID,
-      name: "警示教育",
-      short: "警示教育",
+      name: "2026第三季度警示教育",
+      short: "三季度警示教育",
       chip: 6,
       createdAt: "2026-09-16T00:00:00.000Z",
       questions: window.WARNING_EDUCATION_SANMING_QUESTION_BANK || [],
+    },
+    {
+      id: "builtin-warning-education-2026q4",
+      name: "2026第四季度警示教育",
+      short: "四季度警示教育",
+      chip: 6,
+      createdAt: "2026-12-09T00:00:00.000Z",
+      questions: window.WARNING_EDUCATION_2026Q4 || [],
     },
     {
       id: FX_LEVEL_ONE_BANK_ID,
@@ -940,6 +948,19 @@
   // 放在末尾是为了不改变 .mode-button:first-child。怎么动见下面「首页入口行的按压反馈」。
   const MODE_GLOW = '<span class="mode-glow" aria-hidden="true"></span>';
 
+  function quarterReading() {
+    if (currentBank.id !== "builtin-warning-education-2026q4" || !window.Q4_READING) return "";
+    const { topics, docs } = window.Q4_READING;
+    const outline = topics.map(([label, time, title, note]) =>
+      `<p><strong class="${label === "录音明确必考" ? "q4-required" : ""}">${escapeHtml(label)} · ${escapeHtml(title)}</strong><br>${escapeHtml(note)} <small>${escapeHtml(time)}</small></p>`
+    ).join("");
+    const sections = docs.map((doc, index) => `<details><summary>${escapeHtml(doc.title)}（${doc.pages.length}页）</summary>${doc.pages.map((page, i) => {
+      const required = index === 0 && [3, 9].includes(i);
+      return `<details><summary class="${required ? "q4-required" : ""}">第${i+1}页${required ? " · 录音明确必考" : ""}</summary><p class="q4-page">${escapeHtml(page)}</p></details>`;
+    }).join("")}</details>`).join("");
+    return `<section class="panel q4-reading"><h2>第四季度补充资料</h2><details open><summary>录音划重点</summary>${outline}</details><p>扫描资料文字版，按原页码阅读。疑似识别错字请对照原件。</p>${sections}</section>`;
+  }
+
   function renderHome() {
     const stats = aggregate();
     const today = state.daily[localDate()] || { answered: 0, correct: 0 };
@@ -1016,6 +1037,7 @@
           <section class="mode-grid list-panel">${typeRows}${MODE_GLOW}</section>
           <section class="mode-grid list-panel">${markRows}${MODE_GLOW}</section>
         </div>
+        ${quarterReading()}
       </div>`;
     icons();
     fx("page", "home", { banks: bankRegistry.banks.map((bank) => ({ id: bank.id, name: bank.name, count: bank.questionCount })), currentId: currentBank.id, onSwitch: (id) => switchQuestionBank(id, "home") });
@@ -1480,6 +1502,7 @@
               <button class="icon-button ${record.note ? "active" : ""}" data-action="openNote" type="button" aria-label="题目笔记" title="题目笔记"><i data-lucide="notebook-pen"></i></button>
             </div>
           </div>
+          ${window.Q4_READING?.ids.includes(question.id) ? '<strong class="q4-required">录音明确必考 · 罪名与立案标准</strong>' : ""}
           <h1 class="question-title">${escapeHtml(question.stem)}</h1>
           ${question.type === "填空题"
             ? `<div class="subjective-answer fill-blank-answer"><span class="subjective-label">请按顺序填写每一空</span><div class="fill-blank-fields">${fillSubmittedParts(question, selected).map((value, index) => `<label class="fill-blank-field"><span>第${index + 1}空</span><input class="fill-blank-input" type="text" value="${escapeHtml(value)}" maxlength="200" placeholder="填写第${index + 1}空" autocomplete="off" ${reviewMode || (graded && session.mode !== "exam") ? "disabled" : ""}></label>`).join("")}</div></div>`

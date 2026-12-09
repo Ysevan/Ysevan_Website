@@ -3,7 +3,7 @@
  * 由“警示教育复习资料三明版”中的题库材料整理并去重。
  * 保留原材料答案口径；明显文字错误仅作保守修正。
  */
-window.WARNING_EDUCATION_SANMING_META = {"name":"警示教育","sourceArchive":"警示教育复习资料三明版.7z","generatedAt":"2026-09-16","counts":{"单选题":75,"多选题":20,"判断题":4,"填空题":22,"简答题":2}};
+window.WARNING_EDUCATION_SANMING_META = {"name":"2026第三季度警示教育","sourceArchive":"警示教育复习资料三明版.7z","generatedAt":"2026-09-16","counts":{"单选题":75,"多选题":20,"判断题":4,"填空题":22,"简答题":2}};
 window.WARNING_EDUCATION_SANMING_QUESTION_BANK = [
   {
     "id": "warning-sanming-1",
