@@ -1,11 +1,11 @@
-# Local learning-data exports
-综服刷题进度_*.json
-
-# Temporary files
-*.tmp
-*.log
-Thumbs.db
-.DS_Store
-
-# Local temp/screenshot directory
-.tmp/
+# This deployment only contains the catalog. Keep local quiz data out of Git.
+*
+!.gitignore
+!.gitattributes
+!index.html
+!catalog.css
+!robots.txt
+!sw.js
+!assets/
+!assets/brand/
+!assets/brand/brand-icon.svg

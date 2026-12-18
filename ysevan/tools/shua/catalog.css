@@ -1,0 +1,98 @@
+:root {
+  --ink: #202032;
+  --accent: #5a50bc;
+  --line: #e9e8f2;
+  --paper: rgb(255 255 255 / 90%);
+  --tint: #ecebff;
+  --base: #f5f6fb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f3f3fd;
+    --accent: #c1bbff;
+    --line: #353547;
+    --paper: rgb(30 30 44 / 94%);
+    --tint: #333053;
+    --base: #11111a;
+  }
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 13% 0%, #8475ff21, transparent 48%),
+    radial-gradient(ellipse at 95% 16%, #ff96ac1c, transparent 40%),
+    var(--base);
+  min-height: 100vh;
+  color: var(--ink);
+  font: 1rem/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+main {
+  width: min(44rem, 91%);
+  margin: auto;
+  padding: clamp(24px, 6vh, 68px) 0;
+}
+
+header, .brand, .status {
+  display: flex;
+  align-items: center;
+}
+
+header { justify-content: space-between; }
+
+.brand {
+  gap: 12px;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.brand img {
+  border-radius: 12px;
+  background: linear-gradient(135deg, #5854d9, #b35bee);
+  box-shadow: 0 5px 16px #6554df30;
+}
+
+.status {
+  gap: 6px;
+  color: var(--accent);
+  font-size: .875rem;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  margin: .85em 0 .45em;
+}
+
+ol {
+  counter-reset: bank;
+  list-style: none;
+  margin: 0;
+  padding: 0 clamp(16px, 4vw, 30px);
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: 0 14px 50px #2920550c;
+}
+
+li {
+  display: flex;
+  counter-increment: bank;
+  align-items: baseline;
+  gap: clamp(12px, 3vw, 20px);
+  padding: clamp(12px, 1.65vh, 18px) 0;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+li + li { border-top: 1px solid var(--line); }
+
+li::before {
+  content: counter(bank, decimal-leading-zero);
+  color: var(--accent);
+  background: var(--tint);
+  font: 600 .78rem/1.7rem ui-monospace, Consolas, monospace;
+  flex: 0 0 2rem;
+  text-align: center;
+  border-radius: 8px;
+}
